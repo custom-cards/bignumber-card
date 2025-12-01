@@ -20,6 +20,13 @@ class BigNumberCard extends HTMLElement {
     if (!cardConfig.noneString) cardConfig.nonestring = null;
     if (!cardConfig.noneCardClass) cardConfig.noneCardClass = null;
     if (!cardConfig.noneValueClass) cardConfig.noneValueClass = null;
+
+    // NEW: Tap action support (issue #41)
+    // Defaults to more-info to maintain backwards compatibility with existing behavior
+    if (!cardConfig.tap_action) {
+      cardConfig.tap_action = { action: 'more-info' };
+    }
+
     this.isNoneConfig = Boolean(cardConfig.noneString || cardConfig.noneCardClass || cardConfig.noneValueClass)
 
     const card = document.createElement('ha-card');
@@ -55,9 +62,13 @@ class BigNumberCard extends HTMLElement {
     card.appendChild(content);
     card.appendChild(title);
     card.appendChild(style);
+
+    // NEW: Handle tap actions (issue #41)
+    // Replaces hardcoded more-info with configurable tap action handler
     card.addEventListener('click', event => {
-      this._fire('hass-more-info', { entityId: cardConfig.entity });
+      this._handleTapAction(cardConfig.tap_action, cardConfig.entity);
     });
+
     root.appendChild(card);
     this._config = cardConfig;
   }
@@ -74,6 +85,71 @@ class BigNumberCard extends HTMLElement {
     event.detail = detail;
     node.dispatchEvent(event);
     return event;
+  }
+
+  // NEW: Handle tap actions (issue #41)
+  // Implements standard Home Assistant tap action behaviors:
+  // - more-info: Show entity history popup (default)
+  // - toggle: Toggle the entity state
+  // - call-service: Call a Home Assistant service
+  // - navigate: Navigate to a Lovelace view
+  // - url: Open an external URL
+  // - none: Do nothing (disable tap action)
+  _handleTapAction(actionConfig, entityId) {
+    if (!actionConfig || actionConfig.action === 'none') {
+      return;
+    }
+
+    switch (actionConfig.action) {
+      case 'more-info':
+        this._fire('hass-more-info', { entityId: entityId });
+        break;
+
+      case 'toggle':
+        this._toggleEntity(entityId);
+        break;
+
+      case 'call-service':
+        if (actionConfig.service) {
+          this._callService(actionConfig.service, actionConfig.service_data);
+        }
+        break;
+
+      case 'navigate':
+        if (actionConfig.navigation_path) {
+          window.history.pushState(null, '', actionConfig.navigation_path);
+          this._fire('location-changed', { replace: false });
+        }
+        break;
+
+      case 'url':
+        if (actionConfig.url_path) {
+          window.open(actionConfig.url_path);
+        }
+        break;
+
+      default:
+        // Fall back to more-info for unknown actions
+        this._fire('hass-more-info', { entityId: entityId });
+    }
+  }
+
+  // NEW: Toggle entity helper (issue #41)
+  // Calls the appropriate toggle service based on entity domain
+  _toggleEntity(entityId) {
+    const domain = entityId.split('.')[0];
+    this._callService(`${domain}.toggle`, { entity_id: entityId });
+  }
+
+  // NEW: Call service helper (issue #41)
+  // Fires the call-service event to Home Assistant
+  _callService(service, serviceData) {
+    const [domain, serviceAction] = service.split('.');
+    this._fire('hass-call-service', {
+      service: serviceAction,
+      domain: domain,
+      service_data: serviceData || {}
+    });
   }
 
   _computeSeverity(stateValue, sections) {
