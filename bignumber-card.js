@@ -20,6 +20,18 @@ class BigNumberCard extends HTMLElement {
     if (!cardConfig.noneString) cardConfig.nonestring = null;
     if (!cardConfig.noneCardClass) cardConfig.noneCardClass = null;
     if (!cardConfig.noneValueClass) cardConfig.noneValueClass = null;
+
+    // NEW: Custom font size support (issue #39)
+    // Allows independent control of title and value font sizes separate from scale parameter
+    // Defaults to null to maintain backwards compatibility with scale-based sizing
+    if (!cardConfig.title_font_size) cardConfig.title_font_size = null;
+    if (!cardConfig.value_font_size) cardConfig.value_font_size = null;
+
+    // NEW: Custom card padding support (issue #39)
+    // Decouples card height from font sizes for better layout control
+    // Defaults to null to maintain backwards compatibility with scale-based padding
+    if (!cardConfig.card_padding) cardConfig.card_padding = null;
+
     this.isNoneConfig = Boolean(cardConfig.noneString || cardConfig.noneCardClass || cardConfig.noneValueClass)
 
     const card = document.createElement('ha-card');
@@ -28,6 +40,14 @@ class BigNumberCard extends HTMLElement {
     const title = document.createElement('div');
     title.id = "title"
     title.textContent = cardConfig.title;
+
+    // NEW: Calculate font sizes and padding with user overrides (issue #39)
+    // If user provides custom values, use them; otherwise fall back to scale-based defaults
+    // This allows users to set small card heights with large fonts, or vice versa
+    const valueFontSize = cardConfig.value_font_size || 'calc(var(--base-unit) * 1.3)';
+    const titleFontSize = cardConfig.title_font_size || 'calc(var(--base-unit) * 0.5)';
+    const cardPadding = cardConfig.card_padding || 'calc(var(--base-unit)*0.6) calc(var(--base-unit)*0.3)';
+
     const style = document.createElement('style');
     style.textContent = `
       ha-card {
@@ -37,18 +57,18 @@ class BigNumberCard extends HTMLElement {
         --bignumber-percent: 100%;
         --bignumber-direction: ${cardConfig.from};
         --base-unit: ${cardConfig.scale};
-        padding: calc(var(--base-unit)*0.6) calc(var(--base-unit)*0.3);
+        padding: ${cardPadding};
         background: linear-gradient(to var(--bignumber-direction), var(--card-background-color) var(--bignumber-percent), var(--bignumber-fill-color) var(--bignumber-percent));
       }
       #value {
-        font-size: calc(var(--base-unit) * 1.3);
-        line-height: calc(var(--base-unit) * 1.3);
+        font-size: ${valueFontSize};
+        line-height: ${valueFontSize};
         color: var(--bignumber-color);
       }
       #value small{opacity: ${cardConfig.opacity}}
       #title {
-        font-size: calc(var(--base-unit) * 0.5);
-        line-height: calc(var(--base-unit) * 0.5);
+        font-size: ${titleFontSize};
+        line-height: ${titleFontSize};
         color: var(--bignumber-color);
       }
     `;
