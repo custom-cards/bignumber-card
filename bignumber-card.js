@@ -106,6 +106,21 @@ class BigNumberCard extends HTMLElement {
     return 100-100 * (value - min) / (max - min);
   }
 
+  _formatNumber(value, config) {
+    const numValue = parseFloat(value);
+    if (isNaN(numValue)) {
+      return value;
+    }
+
+    const options = {};
+    if (config.round != null) {
+      options.minimumFractionDigits = config.round;
+      options.maximumFractionDigits = config.round;
+    }
+
+    return numValue.toLocaleString(undefined, options);
+  }
+
   set hass(hass) {
     const config = this._config;
     const root = this.shadowRoot;
@@ -121,13 +136,14 @@ class BigNumberCard extends HTMLElement {
       root.querySelector("ha-card").style.setProperty('--bignumber-fill-color', `${this._getStyle(entityState, config)}`);
       root.querySelector("ha-card").style.setProperty('--bignumber-color', `${this._getColor(entityState, config)}`);
       this._entityState = entityState
-      let value = (config.round == null ? entityState : parseFloat(entityState).toFixed(config.round)) 
-      if (config.hideunit==true) 
+      const numValue = parseFloat(entityState);
+      let value = this._formatNumber(entityState, config);
+      if (config.hideunit==true)
         { root.getElementById("value").textContent = `${value}`; }
-      else 
+      else
         { root.getElementById("value").innerHTML = `${value}<small>${measurement}</small>`; }
       if (this.isNoneConfig){
-        if (isNaN(value)) {
+        if (isNaN(numValue)) {
           if (config.noneString) {
             root.getElementById("value").textContent = config.noneString;
           }
